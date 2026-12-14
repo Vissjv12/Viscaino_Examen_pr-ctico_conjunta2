@@ -1,0 +1,11 @@
+services: 
+  api-producto:
+    build: .
+    container_name: fastapi-productos
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+#volumes must be a mapping 
+
+  

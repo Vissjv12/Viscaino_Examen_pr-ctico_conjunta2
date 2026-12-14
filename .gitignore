@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# Entorno local (no subir secretos al repositorio)
+.env
+
+# Carpeta de referencia previa (no forma parte del sistema entregable)
+ViscainoJordy_30723_G1_ADSW/
+
+# Flutter build artifacts
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

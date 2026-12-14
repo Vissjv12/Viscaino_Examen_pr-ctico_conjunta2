@@ -1,0 +1,85 @@
+# ==============================================================================
+# Archvo de configuracion docker que levanta:
+#   - db
+#   - keycloak
+#   - backend
+#   - frontend
+# ==============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: paperboost-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-paperboost}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paperboost_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-paperboost_db}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data #A : para la persistencia de datos de la base de datos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-paperboost} -d ${POSTGRES_DB:-paperboost_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak: #montar la imagen de keycloak y levantarla en modo dev con el realm importado previamente
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: paperboost-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment: #se configura el usuario y contraseña del admin de keycloak, y se le asigna memoria a la JVM
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      JAVA_OPTS_APPEND: "-Xms256m -Xmx512m"
+    volumes:
+      - ./keycloak/realm-paperboost.json:/opt/keycloak/data/import/realm-paperboost.json:ro
+    ports:
+      # Consola administrativa de Keycloak en puerto no estándar (8180)
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: paperboost-backend
+    restart: unless-stopped
+    depends_on: #Linea de codigo que indica que el contenedor backend depende de los contenedores db y keycloak para iniciar
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-paperboost}:${POSTGRES_PASSWORD:-paperboost_secret}@db:5432/${POSTGRES_DB:-paperboost_db}
+      #A : Variables de entorno para la configuración de Keycloak autenticar
+      KEYCLOAK_ENABLED: ${KEYCLOAK_ENABLED:-true}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8080}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-paperboost}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-paperboost-api}
+      #O : se configuran las variables de entorno para la configuración de OpenTelemetry de la aplicación backend
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-paperboost-backend}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
+      OTEL_ENABLED: ${OTEL_ENABLED:-true}
+    extra_hosts: #configuración para que el contenedor pueda acceder a la IP del host, necesaria para OpenTelemetry
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Puerto no estándar en host (8091 por defecto) -> 8000 interno
+      - "127.0.0.1:${API_PORT:-8091}:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: paperboost-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # Puerto no estándar en host (3085 por defecto) -> 80 interno (Nginx)
+      - "127.0.0.1:${FRONTEND_PORT:-3085}:80"
+
+volumes:
+  postgres_data:

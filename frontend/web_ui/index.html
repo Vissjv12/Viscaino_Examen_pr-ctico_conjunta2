@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperBoost — Inventario y Ventas</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,.1);
+    }
+    header h1 { margin: 0; font-size: 1.25rem; letter-spacing: .2px; }
+    header .user-bar { display: flex; gap: 12px; align-items: center; font-size: .9rem; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+    .hidden { display: none !important; }
+    .login-box { max-width: 400px; margin: 64px auto; }
+    .login-subtitle { color: var(--muted); font-size: .9rem; margin-top: -6px; margin-bottom: 20px; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 12px; font-size: .95rem; background: #fff;
+    }
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px; font-weight: 600;
+      cursor: pointer; background: var(--primary); color: #fff; font-size: .9rem;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.danger { background: var(--danger); }
+    button.warning { background: var(--warning); }
+    button.small { padding: 6px 10px; font-size: .8rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tabs button { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: .8rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: .75rem; font-weight: 700;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.low { background: #fee2e2; color: #991b1b; }
+    .badge.inactive { background: #e2e8f0; color: #475569; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; padding: 12px 18px;
+      border-radius: 10px; color: #fff; font-weight: 600; max-width: 420px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.2); z-index: 1000;
+    }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--danger); }
+    .divider {
+      display: flex; align-items: center; gap: 10px;
+      color: var(--muted); font-size: .82rem; margin: 18px 0;
+    }
+    .divider::before, .divider::after {
+      content: ""; flex: 1; height: 1px; background: var(--border);
+    }
+    .btn-keycloak {
+      width: 100%; background: #ffffff; color: #0f172a;
+      border: 1px solid #cbd5e1; display: flex; align-items: center;
+      justify-content: center; gap: 10px; padding: 10px 16px;
+    }
+    .btn-keycloak:hover { background: #f8fafc; border-color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PaperBoost</h1>
+    <div id="userBar" class="user-bar hidden">
+      <span id="userEmail"></span>
+      <button class="secondary small" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Inicio de sesión autenticado contra Keycloak -->
+    <div id="loginView" class="card login-box">
+      <h2 style="margin-top:0;">Iniciar sesión</h2>
+      <p class="login-subtitle">Ingresa tus credenciales para administrar el inventario y las ventas.</p>
+      <form id="loginForm">
+        <label for="email">Correo electrónico</label>
+        <input id="email" type="email" placeholder="correo@ejemplo.com" required />
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" placeholder="••••••••" required />
+        <button type="submit" style="width:100%;">Ingresar</button>
+      </form>
+      <div id="keycloakSection" class="hidden">
+        <div class="divider">o continúa con</div>
+        <button type="button" class="btn-keycloak" onclick="loginWithKeycloak()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Continuar con Keycloak</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Panel principal -->
+    <div id="appView" class="hidden">
+      <div class="tabs">
+        <button id="tabInv" class="active" onclick="showTab('inv')">Inventario</button>
+        <button id="tabSales" onclick="showTab('sales')">Ventas</button>
+        <button id="tabAlerts" onclick="showTab('alerts')">Alertas de Stock</button>
+      </div>
+
+      <!-- INVENTARIO -->
+      <section id="sectionInv">
+        <div class="card">
+          <h3 style="margin-top:0;">Nuevo producto</h3>
+          <form id="productForm" class="grid-2">
+            <div><label>SKU</label><input id="pSku" placeholder="Ej: MAR-005" required /></div>
+            <div><label>Nombre</label><input id="pName" placeholder="Marcador Permanente" required /></div>
+            <div><label>Precio ($)</label><input id="pPrice" type="number" step="0.01" min="0.01" required /></div>
+            <div><label>Stock inicial</label><input id="pStock" type="number" min="0" required /></div>
+            <div><label>Categoría</label><input id="pCategory" placeholder="Escritura" required /></div>
+            <div><label>Ubicación</label><input id="pLocation" placeholder="Estante C-1" required /></div>
+            <div style="grid-column: 1 / -1;">
+              <button type="submit">Guardar producto</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">Catálogo de inventario</h3>
+            <button class="secondary small" onclick="loadAll()">Actualizar</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Ubicación</th><th>Estado</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VENTAS -->
+      <section id="sectionSales" class="hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Registrar venta</h3>
+          <form id="saleForm" class="grid-2">
+            <div>
+              <label>Producto</label>
+              <select id="sProduct" required></select>
+            </div>
+            <div>
+              <label>Cantidad</label>
+              <input id="sQty" type="number" min="1" value="1" required />
+            </div>
+            <div>
+              <label>Método de pago</label>
+              <select id="sPayment">
+                <option value="cash">Efectivo</option>
+                <option value="card">Tarjeta</option>
+                <option value="transfer">Transferencia</option>
+              </select>
+            </div>
+            <div>
+              <label>Tipo de tarifa</label>
+              <select id="sStrategy">
+                <option value="standard">Tarifa estándar (IVA 15%)</option>
+                <option value="volume_discount">Descuento por volumen (10% desde 10 u.)</option>
+              </select>
+            </div>
+            <div>
+              <label>Cliente</label>
+              <input id="sCustomer" placeholder="Consumidor Final" />
+            </div>
+            <div>
+              <label>Observaciones</label>
+              <input id="sObs" placeholder="Opcional" />
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <button type="submit">Registrar venta</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Historial de ventas</h3>
+          <table>
+            <thead>
+              <tr><th>N.º Venta</th><th>Cliente</th><th>Tarifa</th><th>Total</th><th>Estado</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="salesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ALERTAS -->
+      <section id="sectionAlerts" class="hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Alertas de stock</h3>
+          <table>
+            <thead>
+              <tr><th>Producto</th><th>Stock actual</th><th>Stock mínimo</th><th>Estado</th></tr>
+            </thead>
+            <tbody id="alertsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // [AUTENTICACIÓN] Soporta token local (HS256) y token federado de Keycloak (RS256)
+    let accessToken = null;
+    let currentUser = null;
+    let authProvider = 'local';
+    let keycloakConfig = null;
+
+    function base64UrlEncode(buffer) {
+      return btoa(String.fromCharCode(...new Uint8Array(buffer)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function generatePkcePair() {
+      const randomBytes = new Uint8Array(32);
+      crypto.getRandomValues(randomBytes);
+      const verifier = base64UrlEncode(randomBytes);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = base64UrlEncode(digest);
+      return { verifier, challenge };
+    }
+
+    async function initAuthProviders() {
+      try {
+        const cfg = await apiFetch('/api/auth/providers', { auth: false });
+        if (cfg && cfg.keycloak_enabled) {
+          keycloakConfig = cfg;
+          document.getElementById('keycloakSection').classList.remove('hidden');
+        }
+      } catch (_) {
+        // Si no se puede consultar el proveedor federado, el login tradicional sigue disponible
+      }
+
+      // Detectar retorno desde Keycloak (?code=...)
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        await completeKeycloakLogin(code);
+      }
+    }
+
+    async function loginWithKeycloak() {
+      if (!keycloakConfig) return;
+      const { verifier, challenge } = await generatePkcePair();
+      sessionStorage.setItem('pkce_verifier', verifier);
+      const redirectUri = `${window.location.origin}/`;
+      const authUrl = new URL(
+        `${keycloakConfig.keycloak_public_url}/realms/${keycloakConfig.keycloak_realm}/protocol/openid-connect/auth`
+      );
+      authUrl.searchParams.set('client_id', keycloakConfig.keycloak_client_id);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('scope', 'openid profile email');
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('code_challenge', challenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+      window.location.href = authUrl.toString();
+    }
+
+    async function completeKeycloakLogin(code) {
+      const redirectUri = `${window.location.origin}/`;
+      const verifier = sessionStorage.getItem('pkce_verifier');
+      sessionStorage.removeItem('pkce_verifier');
+      window.history.replaceState({}, document.title, '/');
+
+      try {
+        const data = await apiFetch('/api/auth/keycloak/callback', {
+          method: 'POST',
+          auth: false,
+          body: JSON.stringify({
+            code,
+            redirect_uri: redirectUri,
+            code_verifier: verifier,
+          }),
+        });
+        accessToken = data.access_token;
+        currentUser = data.user;
+        authProvider = 'keycloak';
+        openDashboard('Sesión iniciada con Keycloak');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function openDashboard(welcomeMessage) {
+      document.getElementById('userEmail').textContent = `${currentUser.email} (${currentUser.role})`;
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      showToast(welcomeMessage);
+      await loadAll();
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast ${type}`;
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (accessToken && options.auth !== false) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      }
+      const res = await fetch(path, { ...options, headers });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok) {
+        const errMsg = (data && (data.message || data.detail)) || `Error HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+      return data;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          auth: false,
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+          }),
+        });
+        accessToken = data.access_token;
+        currentUser = data.user;
+        authProvider = 'local';
+        await openDashboard('Bienvenido a PaperBoost');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function logout() {
+      const wasKeycloak = authProvider === 'keycloak';
+      accessToken = null;
+      currentUser = null;
+      authProvider = 'local';
+      document.getElementById('password').value = '';
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('userBar').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      if (wasKeycloak && keycloakConfig) {
+        const logoutUrl = new URL(
+          `${keycloakConfig.keycloak_public_url}/realms/${keycloakConfig.keycloak_realm}/protocol/openid-connect/logout`
+        );
+        logoutUrl.searchParams.set('client_id', keycloakConfig.keycloak_client_id);
+        logoutUrl.searchParams.set('post_logout_redirect_uri', `${window.location.origin}/`);
+        window.location.href = logoutUrl.toString();
+        return;
+      }
+      showToast('Sesión cerrada');
+    }
+
+    function showTab(name) {
+      ['inv', 'sales', 'alerts'].forEach((t) => {
+        document.getElementById(`section${t[0].toUpperCase()}${t.slice(1)}`).classList.toggle('hidden', t !== name);
+        document.getElementById(`tab${t[0].toUpperCase()}${t.slice(1)}`).classList.toggle('active', t === name);
+      });
+    }
+
+    async function loadAll() {
+      try {
+        const [products, sales, alerts] = await Promise.all([
+          apiFetch('/api/products?include_inactive=true'),
+          apiFetch('/api/sales?include_cancelled=true'),
+          apiFetch('/api/stock-alerts'),
+        ]);
+        renderProducts(products);
+        renderSales(sales);
+        renderAlerts(alerts);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderProducts(products) {
+      const tbody = document.getElementById('productsBody');
+      const select = document.getElementById('sProduct');
+      tbody.innerHTML = '';
+      select.innerHTML = '';
+
+      products.forEach((p) => {
+        const stockBadge = p.stock <= 5 ? 'low' : 'ok';
+        const statusBadge = p.status === 'active' ? 'ok' : 'inactive';
+        const statusText = p.status === 'active' ? 'Activo' : 'Inactivo';
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${p.sku}</strong></td>
+            <td>${p.name}</td>
+            <td>${p.category}</td>
+            <td>$${p.price.toFixed(2)}</td>
+            <td><span class="badge ${stockBadge}">${p.stock}</span></td>
+            <td>${p.location}</td>
+            <td><span class="badge ${statusBadge}">${statusText}</span></td>
+            <td>
+              ${p.status === 'active'
+                ? `<button class="danger small" onclick="deactivateProduct('${p.id}')">Dar de baja</button>`
+                : '—'}
+            </td>
+          </tr>`;
+        if (p.status === 'active') {
+          select.innerHTML += `<option value="${p.id}">${p.sku} - ${p.name} (Stock: ${p.stock} | $${p.price.toFixed(2)})</option>`;
+        }
+      });
+    }
+
+    function renderSales(sales) {
+      const tbody = document.getElementById('salesBody');
+      tbody.innerHTML = '';
+      const strategyLabels = {
+        standard_iva_15: 'Estándar (IVA 15%)',
+        volume_discount_10: 'Volumen (10% desc.)',
+      };
+      sales.forEach((s) => {
+        const isCompleted = s.status === 'completed';
+        tbody.innerHTML += `
+          <tr>
+            <td><code>${s.sale_number}</code></td>
+            <td>${s.customer_name || 'Consumidor Final'}</td>
+            <td>${strategyLabels[s.pricing_strategy] || s.pricing_strategy}</td>
+            <td><strong>$${s.total.toFixed(2)}</strong></td>
+            <td><span class="badge ${isCompleted ? 'ok' : 'inactive'}">${isCompleted ? 'Completada' : 'Anulada'}</span></td>
+            <td>
+              ${isCompleted
+                ? `<button class="warning small" onclick="cancelSale('${s.id}')">Anular venta</button>`
+                : '—'}
+            </td>
+          </tr>`;
+      });
+    }
+
+    function renderAlerts(alerts) {
+      const tbody = document.getElementById('alertsBody');
+      tbody.innerHTML = '';
+      alerts.forEach((a) => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${a.product_name}</td>
+            <td><strong>${a.current_stock}</strong></td>
+            <td>${a.minimum_quantity}</td>
+            <td><span class="badge ${a.is_critical ? 'low' : 'ok'}">${a.is_critical ? 'Stock bajo' : 'Normal'}</span></td>
+          </tr>`;
+      });
+    }
+
+    document.getElementById('productForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch('/api/products', {
+          method: 'POST',
+          body: JSON.stringify({
+            sku: document.getElementById('pSku').value,
+            name: document.getElementById('pName').value,
+            price: parseFloat(document.getElementById('pPrice').value),
+            stock: parseInt(document.getElementById('pStock').value, 10),
+            category: document.getElementById('pCategory').value,
+            location: document.getElementById('pLocation').value,
+          }),
+        });
+        e.target.reset();
+        showToast('Producto registrado correctamente');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    async function deactivateProduct(id) {
+      if (!confirm('¿Confirmas dar de baja este producto?')) return;
+      try {
+        await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
+        showToast('Producto dado de baja');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    document.getElementById('saleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiFetch('/api/sales', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: [{
+              product_id: document.getElementById('sProduct').value,
+              quantity: parseInt(document.getElementById('sQty').value, 10),
+            }],
+            payment_method: document.getElementById('sPayment').value,
+            pricing_strategy: document.getElementById('sStrategy').value,
+            customer_name: document.getElementById('sCustomer').value,
+            observations: document.getElementById('sObs').value,
+          }),
+        });
+        showToast(`Venta ${res.sale_number} registrada — Total: $${res.total.toFixed(2)}`);
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+        await loadAll();
+      }
+    });
+
+    async function cancelSale(id) {
+      if (!confirm('¿Deseas anular esta venta y restaurar el stock?')) return;
+      try {
+        await apiFetch(`/api/sales/${id}/cancel`, { method: 'POST' });
+        showToast('Venta anulada y stock restaurado');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    initAuthProviders();
+  </script>
+</body>
+</html>

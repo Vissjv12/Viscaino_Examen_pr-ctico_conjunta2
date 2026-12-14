@@ -1,0 +1,65 @@
+{
+  "realm": "paperboost",
+  "enabled": true,
+  "displayName": "PaperBoost",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Administrador del establecimiento PaperBoost"
+      },
+      {
+        "name": "user",
+        "description": "Operador de inventario y ventas"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "paperboost-api",
+      "name": "PaperBoost API & Web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3085/*",
+        "http://127.0.0.1:3085/*",
+        "http://localhost:8091/*",
+        "http://127.0.0.1:8091/*"
+      ],
+      "webOrigins": [
+        "*"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@paperboost.com",
+      "email": "admin@paperboost.com",
+      "firstName": "Admin",
+      "lastName": "PaperBoost",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "default-roles-paperboost"
+      ]
+    }
+  ]
+}
